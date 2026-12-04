@@ -171,3 +171,6 @@ Point #3 (p3): (-1.00, 2.00, 3.00), norm=3.74
 Point #4 (p4): (4.00, 2.00, -1.00), norm=4.58
 Validation passed: 4 valid points.
 ```
+#修改：第一次提交：填充了CMakeLists.txt的内容，在与其同级的根目录下创建了用于存放makefile等缓存文件的文件夹，然后编译运行analyzer，得到正确的结果，最后删除build提交推送。第二次提交：修改了MAkeLists.txt的内容，创建了三个静态库，然后操作同第一次提交，分别运行analyzer和validator,运行结果正确。
+#收获：认识了cmake,了解其基本原理和cmakelists.txt的书写内容基本含义，了解了静态库及其在cmakelist.txt中的定义形式，学会如何用终端使用cmake来建构，编译运行。
+#问题：cmakelists.txt里复杂的格式（包括基本的配置，静态库建立和依赖）记忆起来有点吃力，需要练习或者ai，前几次提交上传的时候，对github不太了解，分支和本地git概念不太清晰，所以出现一些问题，还是靠ai解决。
