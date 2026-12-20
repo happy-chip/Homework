@@ -47,36 +47,43 @@ namespace{
 
         if(l.length<8.0f)return false;
         if(l.width<1.5f)return false;
-        if(l.rect.size.area()<80.0f)return false;
+        if(l.rect.size.area()<100.0f)return false;
         if(ratio<0.03f||ratio>0.65f)return false;
         if(l.tilt_angle>CV_PI/3.0f)return false;
 
         return true;
     }
 //颜色筛选，判断
-    int judgeColor(const cv::Mat& bgr,const std::vector<cv::Point>&contour,const cv::Rect& rect){
-        cv::Rect img_rect(0,0,bgr.cols,bgr.rows);
-        if((rect & img_rect)!=rect)return 0;
-        long long sum_r=0;
-        long long sum_b=0;
-        int count=0;
-        const int step=2;
-        for(int y=rect.y;y<rect.y+rect.height;y+=step){
-            for(int x=rect.x;x<rect.x+rect.width;x+=step){
-                if(cv::pointPolygonTest(contour,cv::Point2f(x+0.5f,y+0.5f),
-                                                false)>=0){
-                    const cv::Vec3b& p=bgr.at<cv::Vec3b>(y,x);
-                    sum_b+=p[0];
-                    sum_r+=p[2];
-                    ++count;
-                }
+int judgeColor(const cv::Mat& bgr,
+               const std::vector<cv::Point>& contour,
+               const cv::Rect& rect) {
+    cv::Rect img_rect(0, 0, bgr.cols, bgr.rows);
+    if ((rect & img_rect) != rect) return 0;
+
+    long long sum_r = 0;
+    long long sum_b = 0;
+    int count = 0;
+
+    for (int y = rect.y; y < rect.y + rect.height; ++y) {
+        for (int x = rect.x; x < rect.x + rect.width; ++x) {
+            if (cv::pointPolygonTest(contour,
+                                     cv::Point2f(x + 0.5f, y + 0.5f),
+                                     false) >= 0) {
+                const cv::Vec3b& p = bgr.at<cv::Vec3b>(y, x);
+                sum_b += p[0];
+                sum_r += p[2];
+                ++count;
             }
         }
-        long long diff=sum_r-sum_b;
-        if(diff>count*30LL)return 1;
-        if(diff<-count*30LL)return 2;
-        return 0;
     }
+
+    if (count < 3) return 0;
+
+    long long diff = sum_r - sum_b;
+    if (diff > count * 50LL) return 1;
+    if (diff < -count * 50LL) return 2;
+    return 0;
+}
 //提取灯条
     std::vector<Light> FindLights(const cv::Mat& bgr,const cv::Mat& binary){
         std::vector<std::vector<cv::Point>>contours;
@@ -116,31 +123,37 @@ namespace{
         return false;
     }
 //几何约束配对
-    bool IsArmorPair(const Light& a,const Light& b){
-        if(a.color!=b.color)return false;
+   bool IsArmorPair(const Light& a, const Light& b) {
+    if (a.color != b.color) return false;
 
-        float tilt_diff=std::fabs(a.tilt_angle-b.tilt_angle);
-        if(tilt_diff>CV_PI/4.0f)return false;
+    // 灯条倾角差放宽到 60°
+    float tilt_diff = std::fabs(a.tilt_angle - b.tilt_angle);
+    if (tilt_diff > 60.0f * CV_PI / 180.0f) return false;
 
-        float len_ratio=std::min(a.length,b.length)/std::max(a.length,b.length);
-        if(len_ratio<0.35f)return false;
+    // 长度相似度放宽到 0.25
+    float len_ratio = std::min(a.length, b.length) /
+                      std::max(a.length, b.length);
+    if (len_ratio < 0.25f) return false;
 
-        float avg_len=(a.length+b.length)*0.5f;
-        float dist=cv::norm(a.center-b.center);
-        float dist_ratio=dist/avg_len;
-        if(dist_ratio<0.6f||dist_ratio>4.5f)return false;
+    // 中心距比放宽
+    float avg_len = (a.length + b.length) * 0.5f;
+    float dist = cv::norm(a.center - b.center);
+    float dist_ratio = dist / avg_len;
+    if (dist_ratio < 0.2f || dist_ratio > 8.0f) return false;
 
-        float armor_w=std::fabs(a.center.x-b.center.x);
-        float wh_ratio=armor_w/avg_len;
-        if(wh_ratio<0.4f||wh_ratio>4.0f)return false;;
+    // 整体宽高比放宽
+    float armor_w = std::fabs(a.center.x - b.center.x);
+    float wh_ratio = armor_w / avg_len;
+    if (wh_ratio < 0.1f || wh_ratio > 7.0f) return false;
 
-        float dx=std::fabs(a.center.x-b.center.x);
-        float dy=std::fabs(a.center.y-b.center.y);
-        float line_angle=std::atan2(dy,dx);
-        if(line_angle>CV_PI/3.0f)return false;
+    // 中心连线倾角放宽到 75°
+    float dx = std::fabs(a.center.x - b.center.x);
+    float dy = std::fabs(a.center.y - b.center.y);
+    float line_angle = std::atan2(dy, dx);
+    if (line_angle > 75.0f * CV_PI / 180.0f) return false;
 
-        return true;
-    }
+    return true;
+}
 //构造四角点
     Armor makeArmor(Light a,Light b){
         if(a.center.x>b.center.x){
@@ -164,9 +177,9 @@ std::vector<std::vector<cv::Point2i>>Detect(const cv::Mat& bgr){
     cv::Mat gray,binary;
     cv::cvtColor(bgr,gray,cv::COLOR_BGR2GRAY);
 
-    cv::Mat kernel=cv::getStructuringElement(cv::MORPH_RECT,cv::Size(3,3));
-    cv::GaussianBlur(gray,gray,cv::Size(3,3),0);
-    cv::inRange(gray,cv::Scalar(140),cv::Scalar(255),binary);
+    cv::Mat kernel=cv::getStructuringElement(cv::MORPH_CROSS,cv::Size(3,3));
+   // cv::GaussianBlur(gray,gray,cv::Size(1,1),0);
+    cv::inRange(gray,cv::Scalar(160),cv::Scalar(255),binary);
     cv::morphologyEx(binary,binary,cv::MORPH_OPEN,kernel);
 
     std::vector<Light> lights=FindLights(bgr,binary);
