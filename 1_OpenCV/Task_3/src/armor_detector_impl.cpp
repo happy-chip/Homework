@@ -84,6 +84,8 @@ int judgeColor(const cv::Mat& bgr,
     if (diff < -count * 50LL) return 2;
     return 0;
 }
+
+
 //提取灯条
     std::vector<Light> FindLights(const cv::Mat& bgr,const cv::Mat& binary){
         std::vector<std::vector<cv::Point>>contours;
@@ -123,36 +125,32 @@ int judgeColor(const cv::Mat& bgr,
         return false;
     }
 //几何约束配对
-   bool IsArmorPair(const Light& a, const Light& b) {
+ bool IsArmorPair(const Light& a, const Light& b) {
     if (a.color != b.color) return false;
 
-    // 灯条倾角差放宽到 60°
+    // 倾角差 45°
     float tilt_diff = std::fabs(a.tilt_angle - b.tilt_angle);
-    if (tilt_diff > 60.0f * CV_PI / 180.0f) return false;
+    if (tilt_diff > CV_PI / 4.0f) return false;
 
-    // 长度相似度放宽到 0.25
+    // 长度相似度 >= 0.6
     float len_ratio = std::min(a.length, b.length) /
                       std::max(a.length, b.length);
-    if (len_ratio < 0.25f) return false;
+    if (len_ratio < 0.6f) return false;
 
-    // 中心距比放宽
+    // 中心距比 0.8 ~ 6.5（6.5上下侧翻保证）
     float avg_len = (a.length + b.length) * 0.5f;
     float dist = cv::norm(a.center - b.center);
     float dist_ratio = dist / avg_len;
-    if (dist_ratio < 0.2f || dist_ratio > 8.0f) return false;
+    if (dist_ratio < 0.8f || dist_ratio > 6.5f) return false;
 
-    // 整体宽高比放宽
-    float armor_w = std::fabs(a.center.x - b.center.x);
-    float wh_ratio = armor_w / avg_len;
-    if (wh_ratio < 0.1f || wh_ratio > 7.0f) return false;
-
-    // 中心连线倾角放宽到 75°
+    // 中心连线倾角 60°
     float dx = std::fabs(a.center.x - b.center.x);
     float dy = std::fabs(a.center.y - b.center.y);
     float line_angle = std::atan2(dy, dx);
-    if (line_angle > 75.0f * CV_PI / 180.0f) return false;
+    if (line_angle > CV_PI / 3.0f) return false;
 
     return true;
+
 }
 //构造四角点
     Armor makeArmor(Light a,Light b){
@@ -178,8 +176,8 @@ std::vector<std::vector<cv::Point2i>>Detect(const cv::Mat& bgr){
     cv::cvtColor(bgr,gray,cv::COLOR_BGR2GRAY);
 
     cv::Mat kernel=cv::getStructuringElement(cv::MORPH_CROSS,cv::Size(3,3));
-   // cv::GaussianBlur(gray,gray,cv::Size(1,1),0);
-    cv::inRange(gray,cv::Scalar(160),cv::Scalar(255),binary);
+   //cv::GaussianBlur(gray,gray,cv::Size(1,1),0);
+    cv::inRange(gray,cv::Scalar(180),cv::Scalar(255),binary);
     cv::morphologyEx(binary,binary,cv::MORPH_OPEN,kernel);
 
     std::vector<Light> lights=FindLights(bgr,binary);
